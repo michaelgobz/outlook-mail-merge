@@ -1,55 +1,77 @@
-<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. -->
-<!-- This file shows how to design a first-run page that provides a welcome screen to the user about the features of the add-in. -->
-
 <!DOCTYPE html>
-<html>
-
-<head>
+<html lang="en">
+  <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=Edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Contoso Task Pane Add-in</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mail Merger</title>
+    <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+    <link rel="stylesheet" href="taskpane.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">OUTLOOK ADD-IN</p>
+        <h1>Mail Merger</h1>
+        <p class="intro">Personalize Outlook messages from a CSV and assign files to each recipient.</p>
+      </header>
 
-    <!-- Office JavaScript API -->
-    <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+      <p id="status" class="status" role="status" aria-live="polite">
+        Choose a CSV file to get started. Your data stays in this browser.
+      </p>
 
-    <!-- For more information on Fluent UI, visit https://developer.microsoft.com/fluentui#/. -->
-    <link rel="stylesheet" href="https://res-1.cdn.office.net/files/fabric-cdn-prod_20230815.002/office-ui-fabric-core/11.1.0/css/fabric.min.css"/>
+      <section class="panel" aria-labelledby="data-heading">
+        <h2 id="data-heading">1. Choose recipient data</h2>
+        <label for="csv-file">CSV file</label>
+        <input id="csv-file" type="file" accept=".csv,text/csv" />
+        <p class="help">Include a column with each recipient's email address. CSV data stays in this browser.</p>
+        <div id="data-summary" class="summary" hidden></div>
+        <ul id="row-errors" class="row-errors" hidden></ul>
+      </section>
 
-    <!-- Template styles -->
-    <link href="taskpane.css" rel="stylesheet" type="text/css" />
-</head>
+      <section id="merge-controls" class="panel" aria-labelledby="message-heading" hidden>
+        <h2 id="message-heading">2. Write your message</h2>
+        <label for="email-column">Email address column</label>
+        <select id="email-column"></select>
 
-<body class="ms-font-m ms-welcome ms-Fabric">
-    <header class="ms-welcome__header ms-bgColor-neutralLighter">
-        <img width="90" height="90" src="../../assets/logo-filled.png" alt="Contoso" title="Contoso" />
-        <h1 class="ms-font-su">Welcome</h1>
-    </header>
-    <section id="sideload-msg" class="ms-welcome__main">
-        <h2 class="ms-font-xl">Please <a target="_blank" href="https://learn.microsoft.com/office/dev/add-ins/testing/test-debug-office-add-ins#sideload-an-office-add-in-for-testing">sideload</a> your add-in to see app body.</h2>
-    </section>
-    <main id="app-body" class="ms-welcome__main" style="display: none;">
-        <h2 class="ms-font-xl"> Discover what Office Add-ins can do for you today! </h2>
-        <ul class="ms-List ms-welcome__features">
-            <li class="ms-ListItem">
-                <i class="ms-Icon ms-Icon--Ribbon ms-font-xl"></i>
-                <span class="ms-font-m">Achieve more with Office integration</span>
-            </li>
-            <li class="ms-ListItem">
-                <i class="ms-Icon ms-Icon--Unlock ms-font-xl"></i>
-                <span class="ms-font-m">Unlock features and functionality</span>
-            </li>
-            <li class="ms-ListItem">
-                <i class="ms-Icon ms-Icon--Design ms-font-xl"></i>
-                <span class="ms-font-m">Create and visualize like a pro</span>
-            </li>
-        </ul>
-        <p class="ms-font-l">Modify the source files, then click <b>Run</b>.</p>
-        <div role="button" id="run" class="ms-welcome__action ms-Button ms-Button--hero ms-font-xl">
-            <span class="ms-Button-label">Run</span>
+        <label for="subject-template">Subject</label>
+        <input id="subject-template" type="text" value="Hello {{FirstName}}" maxlength="255" />
+
+        <label for="body-template">Message</label>
+        <textarea id="body-template" rows="8">Hi {{FirstName}},
+
+I wanted to share an update with you.
+
+Best</textarea>
+        <p class="help">Personalize with column names, for example {{FirstName}} or {{Company}}.</p>
+
+        <label for="attachment-files">Files to attach</label>
+        <input id="attachment-files" type="file" multiple />
+        <p class="help">Select files, then assign them to each recipient below. Files stay in this browser.</p>
+        <div id="attachment-assignments" class="attachment-assignments"></div>
+      </section>
+
+      <section id="preview-panel" class="panel" aria-labelledby="preview-heading" hidden>
+        <div class="preview-header">
+          <h2 id="preview-heading">3. Preview and create a draft</h2>
+          <span id="record-position" class="record-position"></span>
         </div>
-        <p><label id="item-subject"></label></p>
+        <div class="preview-navigation">
+          <button id="previous-record" type="button" class="secondary">Previous</button>
+          <button id="next-record" type="button" class="secondary">Next</button>
+        </div>
+        <p><strong>To:</strong> <span id="preview-email"></span></p>
+        <p><strong>Subject:</strong> <span id="preview-subject"></span></p>
+        <pre id="preview-body" class="preview-body"></pre>
+        <p id="preview-warning" class="warning" hidden></p>
+        <label class="confirmation">
+          <input id="confirm-current-draft" type="checkbox" />
+          I opened a blank Outlook message. Preparing it will replace its To, subject, and body.
+        </label>
+        <button id="prepare-draft" type="button" class="primary" disabled>Prepare this Outlook draft</button>
+        <p class="help">The add-in prepares one message at a time and never sends automatically. Review and save or send it in Outlook.</p>
+      </section>
     </main>
-</body>
-
+    <script src="https://res-1.cdn.office.net/files/fabric-cdn-prod_20230815.002/office-ui-fabric-core/11.1.0/js/fabric.min.js"></script>
+  </body>
 </html>
