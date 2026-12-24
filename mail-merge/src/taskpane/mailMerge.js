@@ -1,5 +1,7 @@
 "use strict";
 
+/* global module */
+
 function parseCsv(input) {
   if (typeof input !== "string" || input.trim() === "") {
     throw new Error("The CSV file is empty.");

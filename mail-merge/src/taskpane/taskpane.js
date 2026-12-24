@@ -1,4 +1,4 @@
-/* global document, FileReader, Office */
+/* global document, FileReader, Office, require */
 
 "use strict";
 
@@ -33,7 +33,7 @@ let currentRecordIndex = 0;
 let attachmentFiles = [];
 let attachmentAssignments = [];
 let outlookComposeAvailable = false;
-let draftLocked = false;
+let preparingDraft = false;
 
 function clearChildren(element) {
   while (element.firstChild) {
@@ -175,7 +175,9 @@ function updatePreview() {
     warnings.push(`Template columns not found in the CSV: ${missing.join(", ")}.`);
   }
   if (!outlookComposeAvailable) {
-    warnings.push("Open a new Outlook message and launch this add-in from its compose window to prepare drafts.");
+    warnings.push(
+      "Open a new Outlook message and launch this add-in from its compose window to prepare drafts."
+    );
   }
   elements.warning.textContent = warnings.join(" ");
   elements.warning.hidden = warnings.length === 0;
@@ -184,7 +186,7 @@ function updatePreview() {
   elements.prepareDraft.disabled =
     !outlookComposeAvailable ||
     !elements.confirmation.checked ||
-    draftLocked ||
+    preparingDraft ||
     !isValidEmail(email) ||
     missing.length > 0;
 }
@@ -216,7 +218,10 @@ async function loadCsv(file) {
   if (!findEmailHeader(headers)) {
     setStatus("CSV loaded. Select the column containing email addresses.", "notice");
   } else {
-    setStatus("CSV loaded. Preview each recipient and assign any files before preparing a draft.", "success");
+    setStatus(
+      "CSV loaded. Preview each recipient and assign any files before preparing a draft.",
+      "success"
+    );
   }
 }
 
@@ -239,7 +244,9 @@ function callOfficeMethod(invoke) {
       if (result.status === Office.AsyncResultStatus.Succeeded) {
         resolve(result.value);
       } else {
-        reject(new Error(result.error ? result.error.message : "Outlook could not update the draft."));
+        reject(
+          new Error(result.error ? result.error.message : "Outlook could not update the draft.")
+        );
       }
     });
   });
@@ -272,26 +279,40 @@ async function prepareCurrentDraft() {
   const totalBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
 
   if (totalBytes > 20 * 1024 * 1024) {
-    setStatus("The selected files exceed 20 MB for this draft. Remove files and try again.", "error");
+    setStatus(
+      "The selected files exceed 20 MB for this draft. Remove files and try again.",
+      "error"
+    );
     return;
   }
 
   const item = Office.context.mailbox.item;
-  if (!item || !item.to || typeof item.to.setAsync !== "function" || typeof item.addFileAttachmentFromBase64Async !== "function") {
-    setStatus("This Outlook window is not a supported compose window. Open a new message and launch the add-in there.", "error");
+  if (
+    !item ||
+    !item.to ||
+    typeof item.to.setAsync !== "function" ||
+    typeof item.addFileAttachmentFromBase64Async !== "function"
+  ) {
+    setStatus(
+      "This Outlook window is not a supported compose window. Open a new message and launch the add-in there.",
+      "error"
+    );
     return;
   }
 
-  draftLocked = true;
+  preparingDraft = true;
   elements.prepareDraft.disabled = true;
-  elements.confirmation.disabled = true;
   setStatus("Preparing this Outlook message. Keep the compose window open.", "notice");
 
   try {
     await callOfficeMethod((callback) => item.to.setAsync([email], callback));
     await callOfficeMethod((callback) => item.subject.setAsync(subject, callback));
     await callOfficeMethod((callback) =>
-      item.body.setAsync(plainTextToHtml(body), { coercionType: Office.CoercionType.Html }, callback)
+      item.body.setAsync(
+        plainTextToHtml(body),
+        { coercionType: Office.CoercionType.Html },
+        callback
+      )
     );
 
     for (const file of selectedFiles) {
@@ -305,11 +326,15 @@ async function prepareCurrentDraft() {
       "Message prepared in Outlook. Review it, then save it as a draft or send it yourself. Nothing was sent automatically.",
       "success"
     );
+    elements.confirmation.checked = false;
   } catch (error) {
     setStatus(
       `Outlook could not finish preparing this message: ${error.message} Close this compose window and start again with a blank message.`,
       "error"
     );
+  } finally {
+    preparingDraft = false;
+    updatePreview();
   }
 }
 
@@ -354,9 +379,15 @@ if (typeof Office !== "undefined" && Office.onReady) {
       typeof item.to.setAsync === "function" &&
       typeof item.addFileAttachmentFromBase64Async === "function";
     if (outlookComposeAvailable) {
-      setStatus("Outlook compose is ready. Load recipient data and prepare one reviewed message at a time.", "notice");
+      setStatus(
+        "Outlook compose is ready. Load recipient data and prepare one reviewed message at a time.",
+        "notice"
+      );
     } else {
-      setStatus("Open a new blank Outlook message and launch this add-in from its compose window.", "notice");
+      setStatus(
+        "Open a new blank Outlook message and launch this add-in from its compose window.",
+        "notice"
+      );
     }
     updatePreview();
   });
