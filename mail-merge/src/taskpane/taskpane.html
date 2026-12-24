@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -13,7 +13,9 @@
       <header>
         <p class="eyebrow">OUTLOOK ADD-IN</p>
         <h1>Mail Merger</h1>
-        <p class="intro">Personalize Outlook messages from a CSV and assign files to each recipient.</p>
+        <p class="intro">
+          Personalize Outlook messages from a CSV and assign files to each recipient.
+        </p>
       </header>
 
       <p id="status" class="status" role="status" aria-live="polite">
@@ -24,7 +26,9 @@
         <h2 id="data-heading">1. Choose recipient data</h2>
         <label for="csv-file">CSV file</label>
         <input id="csv-file" type="file" accept=".csv,text/csv" />
-        <p class="help">Include a column with each recipient's email address. CSV data stays in this browser.</p>
+        <p class="help">
+          Include a column with each recipient's email address. CSV data stays in this browser.
+        </p>
         <div id="data-summary" class="summary" hidden></div>
         <ul id="row-errors" class="row-errors" hidden></ul>
       </section>
@@ -38,22 +42,26 @@
         <input id="subject-template" type="text" value="Hello {{FirstName}}" maxlength="255" />
 
         <label for="body-template">Message</label>
-        <textarea id="body-template" rows="8">Hi {{FirstName}},
+        <textarea id="body-template" rows="8">
+Hi {{FirstName}},
 
 I wanted to share an update with you.
 
-Best</textarea>
+Best</textarea
+        >
         <p class="help">Personalize with column names, for example {{FirstName}} or {{Company}}.</p>
 
         <label for="attachment-files">Files to attach</label>
         <input id="attachment-files" type="file" multiple />
-        <p class="help">Select files, then assign them to each recipient below. Files stay in this browser.</p>
+        <p class="help">
+          Select files, then assign them to each recipient below. Files stay in this browser.
+        </p>
         <div id="attachment-assignments" class="attachment-assignments"></div>
       </section>
 
       <section id="preview-panel" class="panel" aria-labelledby="preview-heading" hidden>
         <div class="preview-header">
-          <h2 id="preview-heading">3. Preview and create a draft</h2>
+          <h2 id="preview-heading">3. Preview and send</h2>
           <span id="record-position" class="record-position"></span>
         </div>
         <div class="preview-navigation">
@@ -65,11 +73,15 @@ Best</textarea>
         <pre id="preview-body" class="preview-body"></pre>
         <p id="preview-warning" class="warning" hidden></p>
         <label class="confirmation">
-          <input id="confirm-current-draft" type="checkbox" />
-          I opened a blank Outlook message. Preparing it will replace its To, subject, and body.
+          <input id="confirm-current-send" type="checkbox" />
+          I opened a blank Outlook message. Send now to the recipient shown above.
         </label>
-        <button id="prepare-draft" type="button" class="primary" disabled>Prepare this Outlook draft</button>
-        <p class="help">The add-in prepares one message at a time and never sends automatically. Review and save or send it in Outlook.</p>
+        <button id="send-message" type="button" class="primary" disabled>Send this message</button>
+        <p class="help">
+          Sends only the selected recipient from this compose message. Open a new compose window and
+          load the CSV again for another recipient. Outlook manages connected account credentials;
+          this add-in cannot access them or connect directly to Gmail or SMTP.
+        </p>
       </section>
     </main>
     <script src="https://res-1.cdn.office.net/files/fabric-cdn-prod_20230815.002/office-ui-fabric-core/11.1.0/js/fabric.min.js"></script>

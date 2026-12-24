@@ -7,6 +7,7 @@ function parseCsv(input) {
     throw new Error("The CSV file is empty.");
   }
 
+  // Keep quoted commas and newlines inside their fields while scanning the CSV.
   const text = input.replace(/^\uFEFF/, "");
   const parsedRows = [];
   let row = [];

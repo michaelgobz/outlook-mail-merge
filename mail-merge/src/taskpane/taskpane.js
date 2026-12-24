@@ -23,8 +23,8 @@ const elements = {
   previewSubject: document.getElementById("preview-subject"),
   previewBody: document.getElementById("preview-body"),
   warning: document.getElementById("preview-warning"),
-  confirmation: document.getElementById("confirm-current-draft"),
-  prepareDraft: document.getElementById("prepare-draft"),
+  confirmation: document.getElementById("confirm-current-send"),
+  sendMessage: document.getElementById("send-message"),
 };
 
 let headers = [];
@@ -33,7 +33,7 @@ let currentRecordIndex = 0;
 let attachmentFiles = [];
 let attachmentAssignments = [];
 let outlookComposeAvailable = false;
-let preparingDraft = false;
+let sendingMessage = false;
 
 function clearChildren(element) {
   while (element.firstChild) {
@@ -169,24 +169,24 @@ function updatePreview() {
   elements.next.disabled = currentRecordIndex === records.length - 1;
 
   if (!isValidEmail(email)) {
-    warnings.push("Choose or correct a valid email address column before preparing a draft.");
+    warnings.push("Choose or correct a valid email address column before sending.");
   }
   if (missing.length) {
     warnings.push(`Template columns not found in the CSV: ${missing.join(", ")}.`);
   }
   if (!outlookComposeAvailable) {
     warnings.push(
-      "Open a new Outlook message and launch this add-in from its compose window to prepare drafts."
+      "Open a supported Outlook compose window to send through the account Outlook uses for that message."
     );
   }
   elements.warning.textContent = warnings.join(" ");
   elements.warning.hidden = warnings.length === 0;
   renderAttachmentAssignments();
   updateSummary();
-  elements.prepareDraft.disabled =
+  elements.sendMessage.disabled =
     !outlookComposeAvailable ||
     !elements.confirmation.checked ||
-    preparingDraft ||
+    sendingMessage ||
     !isValidEmail(email) ||
     missing.length > 0;
 }
@@ -218,10 +218,7 @@ async function loadCsv(file) {
   if (!findEmailHeader(headers)) {
     setStatus("CSV loaded. Select the column containing email addresses.", "notice");
   } else {
-    setStatus(
-      "CSV loaded. Preview each recipient and assign any files before preparing a draft.",
-      "success"
-    );
+    setStatus("CSV loaded. Preview each recipient and assign any files before sending.", "success");
   }
 }
 
@@ -245,7 +242,7 @@ function callOfficeMethod(invoke) {
         resolve(result.value);
       } else {
         reject(
-          new Error(result.error ? result.error.message : "Outlook could not update the draft.")
+          new Error(result.error ? result.error.message : "Outlook could not update the message.")
         );
       }
     });
@@ -269,7 +266,7 @@ function readFileAsBase64(file) {
   });
 }
 
-async function prepareCurrentDraft() {
+async function sendCurrentMessage() {
   const record = selectedRecord();
   const email = emailFor(record);
   const subject = renderTemplate(elements.subject.value, headers, record).text;
@@ -280,7 +277,7 @@ async function prepareCurrentDraft() {
 
   if (totalBytes > 20 * 1024 * 1024) {
     setStatus(
-      "The selected files exceed 20 MB for this draft. Remove files and try again.",
+      "The selected files exceed 20 MB for this message. Remove files and try again.",
       "error"
     );
     return;
@@ -294,15 +291,15 @@ async function prepareCurrentDraft() {
     typeof item.addFileAttachmentFromBase64Async !== "function"
   ) {
     setStatus(
-      "This Outlook window is not a supported compose window. Open a new message and launch the add-in there.",
+      "This Outlook window cannot send through Office.js. Open a supported Outlook compose window and try again.",
       "error"
     );
     return;
   }
 
-  preparingDraft = true;
-  elements.prepareDraft.disabled = true;
-  setStatus("Preparing this Outlook message. Keep the compose window open.", "notice");
+  sendingMessage = true;
+  elements.sendMessage.disabled = true;
+  setStatus("Preparing this message in Outlook. Keep the compose window open.", "notice");
 
   try {
     await callOfficeMethod((callback) => item.to.setAsync([email], callback));
@@ -321,21 +318,27 @@ async function prepareCurrentDraft() {
         item.addFileAttachmentFromBase64Async(base64, file.name, { isInline: false }, callback)
       );
     }
-
-    setStatus(
-      "Message prepared in Outlook. Review it, then save it as a draft or send it yourself. Nothing was sent automatically.",
-      "success"
-    );
-    elements.confirmation.checked = false;
   } catch (error) {
+    sendingMessage = true;
     setStatus(
-      `Outlook could not finish preparing this message: ${error.message} Close this compose window and start again with a blank message.`,
+      `Outlook could not finish preparing this message: ${error.message} Close this compose window and start again with a blank message before retrying.`,
       "error"
     );
-  } finally {
-    preparingDraft = false;
-    updatePreview();
+    return;
   }
+
+  setStatus("Sending through the account Outlook uses for this message.", "notice");
+
+  // Office.js sends through the current compose item and may close the task pane on success.
+  item.sendAsync((result) => {
+    if (result.status === Office.AsyncResultStatus.Succeeded) {
+      setStatus("Outlook accepted the message for sending.", "success");
+      return;
+    }
+
+    const error = result.error ? result.error.message : "Outlook could not send this message.";
+    setStatus(`${error} Close this compose window before trying again.`, "error");
+  });
 }
 
 elements.file.addEventListener("change", async (event) => {
@@ -367,7 +370,7 @@ elements.next.addEventListener("click", () => {
   currentRecordIndex = Math.min(records.length - 1, currentRecordIndex + 1);
   updatePreview();
 });
-elements.prepareDraft.addEventListener("click", prepareCurrentDraft);
+elements.sendMessage.addEventListener("click", sendCurrentMessage);
 
 if (typeof Office !== "undefined" && Office.onReady) {
   Office.onReady((info) => {
@@ -377,20 +380,21 @@ if (typeof Office !== "undefined" && Office.onReady) {
       !!item &&
       !!item.to &&
       typeof item.to.setAsync === "function" &&
+      typeof item.sendAsync === "function" &&
       typeof item.addFileAttachmentFromBase64Async === "function";
     if (outlookComposeAvailable) {
       setStatus(
-        "Outlook compose is ready. Load recipient data and prepare one reviewed message at a time.",
+        "Outlook compose is ready. Messages will be sent through the account Outlook uses for each message.",
         "notice"
       );
     } else {
       setStatus(
-        "Open a new blank Outlook message and launch this add-in from its compose window.",
+        "Open a supported Outlook compose window to send messages through Outlook.",
         "notice"
       );
     }
     updatePreview();
   });
 } else {
-  setStatus("Preview is available here; preparing a draft requires Outlook.", "notice");
+  setStatus("Preview is available here; sending requires Outlook.", "notice");
 }

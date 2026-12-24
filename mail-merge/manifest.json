@@ -8,8 +8,8 @@
         "full": "Outlook Mail Merger"
     },
     "description": {
-        "short": "Create personalized Outlook drafts from CSV data",
-        "full": "Import recipient data from a CSV, preview personalized messages, assign files per recipient, and prepare one Outlook message at a time for review."
+        "short": "Send personalized Outlook messages from CSV data",
+        "full": "Import recipient data from a CSV, preview personalized messages, assign files per recipient, and send one Outlook message at a time through the account Outlook uses for the compose window."
     },
     "developer": {
         "name": "Michael Goboola",
@@ -52,7 +52,7 @@
                 "capabilities": [
                     {
                         "name": "Mailbox",
-                        "minVersion": "1.8"
+                        "minVersion": "1.15"
                     }
                 ]
             },
@@ -62,7 +62,7 @@
                         "capabilities": [
                             {
                                 "name": "Mailbox",
-                                "minVersion": "1.8"
+                                "minVersion": "1.15"
                             }
                         ]
                     },
