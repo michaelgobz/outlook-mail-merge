@@ -319,7 +319,9 @@ async function sendCurrentMessage() {
       );
     }
   } catch (error) {
-    sendingMessage = true;
+    sendingMessage = false;
+    elements.sendMessage.disabled = false;
+    updatePreview();
     setStatus(
       `Outlook could not finish preparing this message: ${error.message} Close this compose window and start again with a blank message before retrying.`,
       "error"
@@ -331,6 +333,8 @@ async function sendCurrentMessage() {
 
   // Office.js sends through the current compose item and may close the task pane on success.
   item.sendAsync((result) => {
+    sendingMessage = false;
+    updatePreview();
     if (result.status === Office.AsyncResultStatus.Succeeded) {
       setStatus("Outlook accepted the message for sending.", "success");
       return;
